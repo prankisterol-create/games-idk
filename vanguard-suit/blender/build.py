@@ -10,8 +10,8 @@ def clean():
     bpy.ops.wm.read_factory_settings(use_empty=True); s = bpy.context.scene; s.render.engine = 'CYCLES'; s.cycles.device = 'CPU'; s.render.fps = FPS; return s
 def mesh_of(p, name, mat_of):
     V = (Vv(p['m'].V)-p['c'])@B.T; F, M, U = p['m'].F, p['m'].M, p['m'].UV
-    me = bpy.data.meshes.new(name); me.from_pydata([tuple(v) for v in V], [], F); ks = sorted(set(M)); [me.materials.append(mat_of(k)) for k in ks]
-    me.polygons.foreach_set('material_index', [ks.index(k) for k in M]); k = .36 if re.search(r'_(b\d|in[BFT]|an)$', name) else .75 if name.endswith(('cuff', 'sole')) else 1.; uv = me.uv_layers.new(name='UVMap'); uv.data.foreach_set('uv', np.concatenate([np.asarray(u, float).reshape(-1, 2) for u in U]).ravel()*k)
+    me = bpy.data.meshes.new(name); me.from_pydata([tuple(v) for v in V], [], F); slot = {}; [slot.setdefault(mat_of(k).name, len(slot)) for k in sorted(set(M))]; [me.materials.append(bpy.data.materials[n]) for n in slot]     # one slot per material: importers split meshes by slot
+    me.polygons.foreach_set('material_index', [slot[mat_of(k).name] for k in M]); k = .36 if re.search(r'_(b\d|in[BFT]|an)$', name) else 2.2 if re.search(r'_D_(house|ring|iris|cans)', name) else 1.45 if name in ('H_face', 'T_core', 'T_cring', 'RA_D_side') else .75 if name.endswith(('cuff', 'sole')) else 1.; uv = me.uv_layers.new(name='UVMap'); uv.data.foreach_set('uv', np.concatenate([np.asarray(u, float).reshape(-1, 2) for u in U]).ravel()*k)
     me.polygons.foreach_set('use_smooth', [True]*len(F)); me.set_sharp_from_angle(angle=np.radians(38)); return me
 
 # ------------------------------------------------------------------ procedural source materials (only used for baking)

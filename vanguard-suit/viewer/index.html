@@ -10,6 +10,8 @@
 html,body{height:100%;margin:0}
 body{background:var(--deep);color:var(--ink);font:500 16px/1.45 Saira,system-ui,sans-serif;overflow:hidden;touch-action:none}
 canvas{position:fixed;inset:0;width:100%;height:100%;display:block;outline:none}
+body::after{content:'';position:fixed;inset:auto 0 0;height:270px;background:linear-gradient(transparent,#0b2529 62%);pointer-events:none}
+header,#ui{z-index:1}
 header{position:fixed;left:max(16px,3vw);top:max(14px,2.4vh);pointer-events:none}
 h1{font:600 clamp(26px,6.4vw,52px)/1 "Saira Condensed",Saira,sans-serif;margin:0}
 header p{margin:6px 0 0;color:var(--dim);font-size:15px}
@@ -27,9 +29,9 @@ input[type=range]::-moz-range-track{height:6px;background:#1d4a50}input[type=ran
 input[type=range]::-webkit-slider-thumb{appearance:none;width:18px;height:26px;margin-top:-10px;background:var(--ink);border:0;border-radius:3px}
 input[type=range]::-moz-range-thumb{width:18px;height:26px;background:var(--ink);border:0;border-radius:3px}
 output{font-variant-numeric:tabular-nums;min-width:4ch;text-align:right;color:var(--ink)}
-#load{position:fixed;inset:0;display:grid;place-content:center;gap:12px;text-align:center;background:var(--deep)}
+#load{z-index:2;position:fixed;inset:0;display:grid;place-content:center;gap:12px;text-align:center;background:var(--deep)}
 #load i{display:block;width:min(260px,60vw);height:6px;background:#1d4a50}#load b{display:block;height:100%;width:0;background:var(--gold)}
-@media(min-width:900px){#ui{left:auto;right:3vw;transform:none;width:400px}}
+@media(min-width:900px){body::after{display:none}#ui{left:auto;right:3vw;transform:none;width:400px}}
 </style>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
 </head><body>
@@ -76,12 +78,12 @@ for(const k in OFF){const g=new THREE.Group(),p=new THREE.Group();p.position.cop
  else b=new THREE.Mesh(new THREE.BoxGeometry(k==='Torso'?1.98:.985,1.98,.985),k==='Torso'?shirt:k.includes('Leg')?pants:skin);b.castShadow=b.receiveShadow=true;g.add(b)}
 
 // ---------- plates: same motion formulas as the Roblox script
-const plates=[],half=new THREE.Quaternion(0,1,0,0),qa=new THREE.Quaternion(),va=new THREE.Vector3(),lit=new THREE.Color('#3fc4ff'),off=new THREE.Color('#10202a');let LEN=1,ARM=1,armOnly=false;
+const plates=[],half=new THREE.Quaternion(0,1,0,0),qa=new THREE.Quaternion(),va=new THREE.Vector3(),lit=new THREE.Color('#1aa6ff'),off=new THREE.Color('#10202a');let LEN=1,ARM=1,armOnly=false;
 function place(p,T){
  const k=clamp((T-p.t)/p.d);let a=clamp(k/.62);a=a*a*(3-2*a);const b=1-(1-clamp((k-.3)/.45))**3,f=Math.sin(Math.PI*clamp((k-.22)/.66))+.05*Math.sin(Math.PI*clamp((k-.88)/.12)),e=1-(1-clamp(k/.5))**3;
  qa.setFromAxisAngle(p.axis,(p.fl*f+p.tn*(1-a))*Math.PI/180);va.copy(p.arm).applyQuaternion(qa).add(p.pivot).addScaledVector(p.slide,1-a).addScaledVector(p.sink,1-b);
  p.o.position.copy(va);p.o.quaternion.copy(qa).multiply(half);p.o.scale.setScalar(p.s+(1-p.s)*e);p.o.visible=(k>0||!!p.al)&&(!armOnly||p.l==='Right Arm');
- if(p.mat){let on=clamp((T-(p.t+p.d-.12))/.3);if(p.n==='H_face_G'&&on>0&&on<1)on*=Math.floor(T*28)%2?.2:1;p.mat.color.lerpColors(off,lit,on).multiplyScalar(1+on*1.5)}}
+ if(p.mat){let on=clamp((T-(p.t+p.d-.12))/.3);if(p.n==='H_face_G'&&on>0&&on<1)on*=Math.floor(T*28)%2?.2:1;p.mat.color.lerpColors(off,lit,on).multiplyScalar(1+on*.9)}}
 async function bytes(u,cb){const r=await fetch(u);if(!r.ok)throw Error(u+' '+r.status);const rd=r.body.getReader(),out=[];let n=0;for(;;){const{done,value}=await rd.read();if(done)break;out.push(value);n+=value.length;cb(n)}return new Blob(out).arrayBuffer()}
 let T=0,dir=0,cur=null;const snd={};
 function pose(now){const w=(x=>x*x*(3-2*x))(Math.min(clamp(T/.35),clamp((2.7-T)/.7))),d=Math.PI/180,z=clamp((T-LEN+.3)/.3)*(armOnly?0:1),br=calm?0:Math.sin(now/900)*1.2;

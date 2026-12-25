@@ -50,7 +50,7 @@ P('RA_D_core_G', RA, J(plate(DF(.035), ngon((0, 0), .088, 6), h=.016, t=.046, be
 for k in range(6):                                        # iris shutters: closed at rest, retract under the housing
     a0 = k*np.pi/3; R = .192; blade = [(0, 0)]+[(R*np.cos(a0+t), R*np.sin(a0+t)) for t in np.linspace(.02, np.pi/3-.02, 6)]; am = a0+np.pi/6; dv = Vv([-np.cos(am), np.sin(am), 0])*.150
     m = plate(DF(.035), blade, h=.050, t=.020, bev=.010, mat='red2' if k % 2 else 'dark', feats=[groove((.07*np.cos(am), .07*np.sin(am)), (.17*np.cos(am), .17*np.sin(am)), w=.014, h=-.008)], dense=False); m.V = [tuple(Vv(p)+dv+[0, 0, .04]) for p in m.V]
-    P(f'RA_D_iris{k+1}', RA, m, .02*k, .42, slide=-(rot((0, 0, -1), 22)@(dv+[0, 0, .04])), turn=22, ax=(0, 0, -1), pv=(0, -.40, -.6), always=True, s0=1, sink=0)
+    P(f'RA_D_iris{k+1}', RA, m, .03*k, .50, slide=-(rot((0, 0, -1), 22)@(dv+[0, 0, .04])), turn=22, ax=(0, 0, -1), pv=(0, -.40, -.6), always=True, s0=1, sink=0)
 
 # ================================================================= ARM
 def arm(L, tb, up):
