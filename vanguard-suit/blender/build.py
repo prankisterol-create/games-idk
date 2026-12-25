@@ -10,8 +10,8 @@ def clean():
     bpy.ops.wm.read_factory_settings(use_empty=True); s = bpy.context.scene; s.render.engine = 'CYCLES'; s.cycles.device = 'CPU'; s.render.fps = FPS; return s
 def mesh_of(p, name, mat_of):
     V = (Vv(p['m'].V)-p['c'])@B.T; F, M, U = p['m'].F, p['m'].M, p['m'].UV
-    me = bpy.data.meshes.new(name); me.from_pydata([tuple(v) for v in V], [], F); slot = {}; [slot.setdefault(mat_of(k).name, len(slot)) for k in sorted(set(M))]; [me.materials.append(bpy.data.materials[n]) for n in slot]     # one slot per material: importers split meshes by slot
-    me.polygons.foreach_set('material_index', [slot[mat_of(k).name] for k in M]); k = .36 if re.search(r'_(b\d|in[BFT]|an)$', name) else 2.2 if re.search(r'_D_(house|ring|iris|cans)', name) else 1.45 if name in ('H_face', 'T_core', 'T_cring', 'RA_D_side') else .75 if name.endswith(('cuff', 'sole')) else 1.; uv = me.uv_layers.new(name='UVMap'); uv.data.foreach_set('uv', np.concatenate([np.asarray(u, float).reshape(-1, 2) for u in U]).ravel()*k)
+    me = bpy.data.meshes.new(name); me.from_pydata([tuple(v) for v in V], [], F); nm = {k: mat_of(k).name for k in sorted(set(M))}; slot = {n: i for i, n in enumerate(dict.fromkeys(nm.values()))}; [me.materials.append(bpy.data.materials[n]) for n in slot]     # one slot per material: importers split meshes by slot
+    me.polygons.foreach_set('material_index', [slot[nm[k]] for k in M]); k = .36 if re.search(r'_(b\d|in[BFT]|an)$', name) else 2.2 if re.search(r'_D_(house|ring|iris|cans)', name) else 1.45 if name in ('H_face', 'T_core', 'T_cring', 'RA_D_side') else .75 if name.endswith(('cuff', 'sole')) else 1.; uv = me.uv_layers.new(name='UVMap'); uv.data.foreach_set('uv', np.concatenate([np.asarray(u, float).reshape(-1, 2) for u in U]).ravel()*k)
     me.polygons.foreach_set('use_smooth', [True]*len(F)); me.set_sharp_from_angle(angle=np.radians(38)); return me
 
 # ------------------------------------------------------------------ procedural source materials (only used for baking)
@@ -86,11 +86,11 @@ def main():
     names = {p['name'] for p in PCS}; src = {}; objs = {}; col = sc.collection
     glow = bpy.data.materials.new('VG_Glow'); glow.use_nodes = True; g = glow.node_tree.nodes['Principled BSDF']; g.inputs['Base Color'].default_value = (.55, .9, 1, 1); g.inputs['Emission Color'].default_value = (.28, .78, 1, 1); g.inputs['Emission Strength'].default_value = 6
     for p in PCS:
-        a = ATL(p); mo = (lambda k: glow) if p['glow'] else (lambda k: src.setdefault((k, a), source(k, a, imgs))); o = bpy.data.objects.new(p['name'], mesh_of(p, p['name'], mo)); o.location = B@(p['c']+OFF[p['limb']]); col.objects.link(o); objs[p['name']] = o
+        a = ATL(p); mo = (lambda k: glow) if p['glow'] else (lambda k: src[k, a] if (k, a) in src else src.setdefault((k, a), source(k, a, imgs))); o = bpy.data.objects.new(p['name'], mesh_of(p, p['name'], mo)); o.location = B@(p['c']+OFF[p['limb']]); col.objects.link(o); objs[p['name']] = o
     # ---- UV packing, one atlas per region, twins share
     for a in ('Arms', 'Torso', 'Legs', 'Helmet'):
         grp = [objs[p['name']] for p in PCS if ATL(p) == a and not p['glow'] and twin(p['name']) not in names]; bpy.ops.object.select_all(action='DESELECT'); [o.select_set(True) for o in grp]; bpy.context.view_layer.objects.active = grp[0]
-        bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.uv.select_all(action='SELECT'); bpy.ops.uv.pack_islands(rotate=True, rotate_method='AXIS_ALIGNED', scale=True, margin_method='FRACTION', margin=.0035, shape_method='CONCAVE'); bpy.ops.object.mode_set(mode='OBJECT')
+        bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.uv.select_all(action='SELECT'); bpy.ops.uv.pack_islands(rotate=True, rotate_method='AXIS_ALIGNED', scale=True, margin_method='SCALED', margin=.0045, shape_method='CONCAVE'); bpy.ops.object.mode_set(mode='OBJECT')
         ar = sum(abs(sum(u[i][0]*u[(i+1) % len(u)][1]-u[(i+1) % len(u)][0]*u[i][1] for i in range(len(u)))/2) for o in grp for q in o.data.polygons for u in [[tuple(o.data.uv_layers[0].data[l].uv) for l in q.loop_indices]]); mxu = max(max(d.uv) for o in grp for d in o.data.uv_layers[0].data); print('packed', a, len(grp), 'pieces, atlas use', round(ar*100), '% max uv', round(mxu, 3), flush=True)
     for p in PCS:                                         # mirrored twin: same faces, reversed winding
         t = twin(p['name'])
