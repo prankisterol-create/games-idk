@@ -1,6 +1,6 @@
 # Vanguard suit (Roblox R6)
 
-A power armour that unfolds from a wrist device. 149 separate plates, about 71,000 triangles, 4 baked PBR texture sets.
+A power armour that unfolds from a wrist device. 149 separate plates, about 72,000 triangles, 4 baked PBR texture sets.
 Original design: no film logos, names or copied meshes.
 
 ## Put it in your game (needs Roblox Studio on a PC or Mac, about 2 minutes)
