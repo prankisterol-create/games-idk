@@ -66,7 +66,7 @@ const rim=new THREE.DirectionalLight('#ffb46b',2.2);rim.position.set(5,3,6);cons
 const floor=new THREE.Mesh(new THREE.CircleGeometry(3,72),new THREE.MeshStandardMaterial({color:'#0e3338',roughness:.5,metalness:.4}));floor.rotation.x=-Math.PI/2;floor.position.y=-3.02;floor.receiveShadow=true;
 const lip=new THREE.Mesh(new THREE.RingGeometry(2.86,2.92,72),new THREE.MeshBasicMaterial({color:'#e9b44c'}));lip.rotation.x=-Math.PI/2;lip.position.y=-3.012;scene.add(floor,lip);
 ctl.enableDamping=true;ctl.enablePan=false;ctl.minDistance=2.6;ctl.maxDistance=22;ctl.maxPolarAngle=1.9;
-const comp=new EffectComposer(ren);comp.addPass(new RenderPass(scene,cam));const bloom=new UnrealBloomPass(new THREE.Vector2(256,256),.30,.45,1.35);comp.addPass(bloom);comp.addPass(new OutputPass());
+const comp=new EffectComposer(ren);comp.addPass(new RenderPass(scene,cam));const bloom=new UnrealBloomPass(new THREE.Vector2(256,256),.34,.45,1.25);comp.addPass(bloom);comp.addPass(new OutputPass());
 
 // ---------- R6 body
 const limbs={},OFF={'Right Arm':[1.5,0,0],'Left Arm':[-1.5,0,0],Torso:[0,0,0],'Right Leg':[.5,-2,0],'Left Leg':[-.5,-2,0],Head:[0,1.5,0]},PIV={'Right Arm':[1,.5,0],'Left Arm':[-1,.5,0],'Right Leg':[.5,-1,0],'Left Leg':[-.5,-1,0],Torso:[0,0,0],Head:[0,1,0]};
@@ -78,12 +78,12 @@ for(const k in OFF){const g=new THREE.Group(),p=new THREE.Group();p.position.cop
  else b=new THREE.Mesh(new THREE.BoxGeometry(k==='Torso'?1.98:.985,1.98,.985),k==='Torso'?shirt:k.includes('Leg')?pants:skin);b.castShadow=b.receiveShadow=true;g.add(b)}
 
 // ---------- plates: same motion formulas as the Roblox script
-const plates=[],half=new THREE.Quaternion(0,1,0,0),qa=new THREE.Quaternion(),va=new THREE.Vector3(),lit=new THREE.Color('#1aa6ff'),off=new THREE.Color('#10202a');let LEN=1,ARM=1,armOnly=false;
+const plates=[],half=new THREE.Quaternion(0,1,0,0),qa=new THREE.Quaternion(),va=new THREE.Vector3(),lit=new THREE.Color('#38b6ff'),off=new THREE.Color('#10202a');let LEN=1,ARM=1,armOnly=false;
 function place(p,T){
  const k=clamp((T-p.t)/p.d);let a=clamp(k/.62);a=a*a*(3-2*a);const b=1-(1-clamp((k-.3)/.45))**3,f=Math.sin(Math.PI*clamp((k-.22)/.66))+.05*Math.sin(Math.PI*clamp((k-.88)/.12)),e=1-(1-clamp(k/.5))**3;
  qa.setFromAxisAngle(p.axis,(p.fl*f+p.tn*(1-a))*Math.PI/180);va.copy(p.arm).applyQuaternion(qa).add(p.pivot).addScaledVector(p.slide,1-a).addScaledVector(p.sink,1-b);
  p.o.position.copy(va);p.o.quaternion.copy(qa).multiply(half);p.o.scale.setScalar(p.s+(1-p.s)*e);p.o.visible=(k>0||!!p.al)&&(!armOnly||p.l==='Right Arm');
- if(p.mat){let on=clamp((T-(p.t+p.d-.12))/.3);if(p.n==='H_face_G'&&on>0&&on<1)on*=Math.floor(T*28)%2?.2:1;p.mat.color.lerpColors(off,lit,on).multiplyScalar(1+on*.9)}}
+ if(p.mat){let on=clamp((T-(p.t+p.d-.06))/.38);if(p.n==='H_face_G'&&on>0&&on<1)on*=Math.floor(T*28)%2?.2:1;p.mat.color.lerpColors(off,lit,on).multiplyScalar(1+on*3.4)}}
 async function bytes(u,cb){const r=await fetch(u);if(!r.ok)throw Error(u+' '+r.status);const rd=r.body.getReader(),out=[];let n=0;for(;;){const{done,value}=await rd.read();if(done)break;out.push(value);n+=value.length;cb(n)}return new Blob(out).arrayBuffer()}
 let T=0,dir=0,cur=null;const snd={};
 function pose(now){const w=(x=>x*x*(3-2*x))(Math.min(clamp(T/.35),clamp((2.7-T)/.7))),d=Math.PI/180,z=clamp((T-LEN+.3)/.3)*(armOnly?0:1),br=calm?0:Math.sin(now/900)*1.2;
@@ -109,12 +109,12 @@ function loop(now){const dt=Math.min(.05,(now-last)/1000);last=now;
  if(fly){const k=1-Math.exp(-dt*4);cam.position.lerp(fly.e,k);ctl.target.lerp(fly.n,k);if(cam.position.distanceTo(fly.e)<.01)fly=null}
  pose(now);ctl.update();comp.render();requestAnimationFrame(loop)}
 try{
- const data=await(await fetch('suit.json')).json(),size0=data.bytes||6e6;LEN=data.tend;
+ const data=await(await fetch('suit.json')).json(),size0=data.bytes||6e6;LEN=data.tend+.45;
  const buf=await bytes('suit.bin',n=>{$('bar').style.width=Math.min(100,n/size0*100)+'%'});
  const g=await new GLTFLoader().parseAsync(buf,'');
  for(const p of data.p){const o=g.scene.getObjectByName(p.n);if(!o)continue;Object.assign(p,{o,axis:V(p.ax).normalize(),pivot:V(p.pv),slide:V(p.sl),sink:V(p.sk),arm:V(p.c).sub(V(p.pv))});
   o.castShadow=o.receiveShadow=!p.gl;if(p.gl){p.mat=new THREE.MeshBasicMaterial();o.material=p.mat}else{o.material.envMapIntensity=1.15}
-  if(p.l==='Right Arm')ARM=Math.max(ARM,p.t+p.d);limbs[p.l].g.add(o);plates.push(p)}
+  if(p.l==='Right Arm')ARM=Math.max(ARM,p.t+p.d+.45);limbs[p.l].g.add(o);plates.push(p)}
  show();$('go').disabled=false;$('load').remove();requestAnimationFrame(loop);window.suit={set:t=>{dir=0;T=t;show()},plates};
  for(const n of['suit_up','suit_down'])fetch(n+'.mp3').then(r=>r.arrayBuffer()).then(b=>ac.decodeAudioData(b)).then(b=>snd[n]=b).catch(()=>{});
 }catch(e){$('msg').textContent='The model did not load. Check your connection and reopen the page.';console.error(e)}

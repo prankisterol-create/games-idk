@@ -85,7 +85,7 @@ local function step(c, T: number, live: boolean)
 			q.state = state
 		end
 		if p.Glow then
-			local on = math.clamp((T - (p.Stop - 0.12)) / 0.3, 0, 1)
+			local on = math.clamp((T - (p.Stop - 0.06)) / 0.38, 0, 1)
 			if p.n == "H_face_G" and on > 0 and on < 1 then on *= (if math.floor(T * 28) % 2 == 0 then 1 else 0.25) end -- eyes stutter on
 			if on ~= q.on then
 				q.on = on

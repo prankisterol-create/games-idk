@@ -138,7 +138,7 @@ check(suit:GetAttribute("Open") == true, "button press opens the suit")
 local t0, nextRef = clock, 2
 local raised = 0
 local frames = 0
-while clock - t0 < data.Length + 0.3 do
+while clock - t0 < data.Length + 0.8 do
 	clock += 1 / 60; frames += 1
 	local T = clock - t0
 	while ref[nextRef] and T >= ref[nextRef].T do local keep = clock; clock = t0 + ref[nextRef].T; render:Fire(); compare(string.format("opening %.2fs", ref[nextRef].T))(ref[nextRef].r); clock = keep; nextRef += 1 end
@@ -148,7 +148,7 @@ while clock - t0 < data.Length + 0.3 do
 end
 check(raised > 75, string.format("arm lifts to show the device (%.0f degrees)", raised))
 check(if ARM then handle.Transparency == 0 else handle.Transparency == 1 and face.Transparency == 1, if ARM then "hair stays visible without a helmet" else "hair and face hidden inside the helmet")
-if not ARM then check(suit.H_face_G.Material == roblox.Enum.Material.Neon, "eyes are lit") end
+if not ARM then local eyes = suit.H_face_G; check(eyes.Material == roblox.Enum.Material.Neon and eyes.Color == cache[game:GetService("ReplicatedStorage").VanguardSuit.Config].GlowColor, "eyes reach full brightness") end
 check(plays > (if ARM then 8 else 20) and sparks > 8, plays .. " sounds and " .. sparks .. " spark bursts played")
 bound.f("x", roblox.Enum.UserInputState.Begin); check(suit:GetAttribute("Open") == false, "second press closes it")
 for _ = 1, 60 * 5 do clock += 1 / 60; render:Fire() end

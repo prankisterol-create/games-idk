@@ -159,7 +159,7 @@ return {
 	GamepadKey = Enum.KeyCode.ButtonY,
 	ButtonPosition = UDim2.new(1, -90, 0, 10), -- where the touch button sits
 
-	OpenSpeed = 1,                    -- 1 = 5.7 seconds. 2 = twice as fast
+	OpenSpeed = 1,                    -- 1 = 6.1 seconds. 2 = twice as fast
 	CloseSpeed = 1.6,                 -- speed of the reverse fold
 	RaiseArm = true,                  -- lift the armed wrist while the device fires up
 	HideHatsAndHair = true,           -- hide accessories and the face once the helmet is closed
@@ -200,6 +200,8 @@ for i, p in Data.Pieces do
 	p.Used = Config.FullSuit or p.l == "Right Arm"
 	if p.Used then Motion.Length = math.max(Motion.Length, p.Stop) end
 end
+
+Motion.Length += 0.45 -- after the last plate locks, the eyes and cores still have to power up
 
 -- where a plate is at time T (0 = folded, Motion.Length = full suit): visible, CFrame in limb space, scale
 function Motion.pose(p, T: number): (boolean, CFrame, number)
@@ -507,7 +509,7 @@ local function step(c, T: number, live: boolean)
 			q.state = state
 		end
 		if p.Glow then
-			local on = math.clamp((T - (p.Stop - 0.12)) / 0.3, 0, 1)
+			local on = math.clamp((T - (p.Stop - 0.06)) / 0.38, 0, 1)
 			if p.n == "H_face_G" and on > 0 and on < 1 then on *= (if math.floor(T * 28) % 2 == 0 then 1 else 0.25) end -- eyes stutter on
 			if on ~= q.on then
 				q.on = on

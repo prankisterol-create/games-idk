@@ -18,6 +18,8 @@ for i, p in Data.Pieces do
 	if p.Used then Motion.Length = math.max(Motion.Length, p.Stop) end
 end
 
+Motion.Length += 0.45 -- after the last plate locks, the eyes and cores still have to power up
+
 -- where a plate is at time T (0 = folded, Motion.Length = full suit): visible, CFrame in limb space, scale
 function Motion.pose(p, T: number): (boolean, CFrame, number)
 	local k = clamp((T - p.t) / p.d, 0, 1)

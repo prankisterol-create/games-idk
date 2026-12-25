@@ -6,7 +6,7 @@ return {
 	GamepadKey = Enum.KeyCode.ButtonY,
 	ButtonPosition = UDim2.new(1, -90, 0, 10), -- where the touch button sits
 
-	OpenSpeed = 1,                    -- 1 = 5.7 seconds. 2 = twice as fast
+	OpenSpeed = 1,                    -- 1 = 6.1 seconds. 2 = twice as fast
 	CloseSpeed = 1.6,                 -- speed of the reverse fold
 	RaiseArm = true,                  -- lift the armed wrist while the device fires up
 	HideHatsAndHair = true,           -- hide accessories and the face once the helmet is closed
