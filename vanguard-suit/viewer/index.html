@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Vanguard suit</title>
+<meta name="claude:search" content="An interactive 3D viewer of the Vanguard suit, a red and gold power armour for Roblox R6 characters. Tap Suit up and 149 plates unfold mechanically from a wrist device, over the arm, body, legs and helmet. Drag to turn it, scrub the animation, or build only the arm. Similar to a superhero armour suit-up scene.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link href="https://fonts.googleapis.com/css2?family=Saira:wght@400;500;600&family=Saira+Condensed:wght@600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--ink:#f3ead9;--dim:#a9bdbb;--gold:#e9b44c;--red:#b3201b;--deep:#0b2529}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0}
+body{background:var(--deep);color:var(--ink);font:500 16px/1.45 Saira,system-ui,sans-serif;overflow:hidden;touch-action:none}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block;outline:none}
+header{position:fixed;left:max(16px,3vw);top:max(14px,2.4vh);pointer-events:none}
+h1{font:600 clamp(26px,6.4vw,52px)/1 "Saira Condensed",Saira,sans-serif;margin:0}
+header p{margin:6px 0 0;color:var(--dim);font-size:15px}
+#ui{position:fixed;left:50%;bottom:max(14px,2.4vh);transform:translateX(-50%);width:min(560px,calc(100% - 32px));display:grid;gap:12px}
+.row{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+button{font:600 15px/1 Saira,sans-serif;color:var(--ink);background:#143b40;border:0;border-radius:6px;min-height:44px;padding:0 8px;cursor:pointer}
+button[aria-pressed=true]{background:var(--ink);color:#10292c}
+#go{min-height:60px;font-size:21px;background:var(--red);clip-path:polygon(14px 0,100% 0,100% calc(100% - 14px),calc(100% - 14px) 100%,0 100%,0 14px);border-radius:0}
+#go:active{background:#8f1814}
+button:focus-visible,input:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+label{display:grid;grid-template-columns:auto 1fr auto;gap:12px;align-items:center;font-size:14px;color:var(--dim)}
+input[type=range]{appearance:none;width:100%;height:44px;background:none;margin:0;touch-action:none}
+input[type=range]::-webkit-slider-runnable-track{height:6px;background:linear-gradient(var(--gold),var(--gold)) 0/var(--p,0%) 100% no-repeat #1d4a50}
+input[type=range]::-moz-range-track{height:6px;background:#1d4a50}input[type=range]::-moz-range-progress{height:6px;background:var(--gold)}
+input[type=range]::-webkit-slider-thumb{appearance:none;width:18px;height:26px;margin-top:-10px;background:var(--ink);border:0;border-radius:3px}
+input[type=range]::-moz-range-thumb{width:18px;height:26px;background:var(--ink);border:0;border-radius:3px}
+output{font-variant-numeric:tabular-nums;min-width:4ch;text-align:right;color:var(--ink)}
+#load{position:fixed;inset:0;display:grid;place-content:center;gap:12px;text-align:center;background:var(--deep)}
+#load i{display:block;width:min(260px,60vw);height:6px;background:#1d4a50}#load b{display:block;height:100%;width:0;background:var(--gold)}
+@media(min-width:900px){#ui{left:auto;right:3vw;transform:none;width:400px}}
+</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+</head><body>
+<header><h1>Vanguard suit</h1><p id="hint">Drag to turn, pinch to zoom</p></header>
+<div id="ui">
+<button id="go" disabled>Suit up</button>
+<label for="scrub">Unfold<input id="scrub" type="range" min="0" max="1" step="0.001" value="0"><output id="sec">0.0 s</output></label>
+<div class="row"><button id="v0" aria-pressed="true">Full suit</button><button id="v1" aria-pressed="false">Device</button><button id="v2" aria-pressed="false">Helmet</button><button id="arm" aria-pressed="false">Arm only</button></div>
+</div>
+<div id="load" role="status"><span id="msg">Loading the armour</span><i><b id="bar"></b></i></div>
+<script type="module">
+import * as THREE from 'three';
+import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
+import {EffectComposer} from 'three/addons/postprocessing/EffectComposer.js';
+import {RenderPass} from 'three/addons/postprocessing/RenderPass.js';
+import {UnrealBloomPass} from 'three/addons/postprocessing/UnrealBloomPass.js';
+import {OutputPass} from 'three/addons/postprocessing/OutputPass.js';
+const $=i=>document.getElementById(i), V=a=>new THREE.Vector3(...a), clamp=(x,a=0,b=1)=>Math.min(b,Math.max(a,x));
+const calm=matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+// ---------- stage
+const ren=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});
+ren.toneMapping=THREE.ACESFilmicToneMapping;ren.toneMappingExposure=1.05;ren.shadowMap.enabled=true;ren.shadowMap.type=THREE.PCFSoftShadowMap;
+document.body.prepend(ren.domElement);ren.domElement.setAttribute('aria-label','3D model of the suit');
+const scene=new THREE.Scene(),cam=new THREE.PerspectiveCamera(34,1,.1,80),ctl=new OrbitControls(cam,ren.domElement);
+{const c=document.createElement('canvas');c.width=16;c.height=256;const g=c.getContext('2d'),q=g.createLinearGradient(0,0,0,256);q.addColorStop(0,'#0c2a2f');q.addColorStop(.55,'#1f5a60');q.addColorStop(.72,'#17474d');q.addColorStop(1,'#0a2226');g.fillStyle=q;g.fillRect(0,0,16,256);const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;scene.background=t;}
+scene.environment=new THREE.PMREMGenerator(ren).fromScene(new RoomEnvironment(),.03).texture;scene.environmentIntensity=.8;
+const key=new THREE.DirectionalLight('#fff0dc',2.1);key.position.set(4,7,-7);key.castShadow=true;key.shadow.mapSize.set(2048,2048);key.shadow.bias=-.0004;key.shadow.normalBias=.02;Object.assign(key.shadow.camera,{left:-4,right:4,top:4,bottom:-4,near:1,far:20});
+const rim=new THREE.DirectionalLight('#ffb46b',2.2);rim.position.set(5,3,6);const rim2=new THREE.DirectionalLight('#7fd6e6',2);rim2.position.set(-6,3,4);scene.add(key,rim,rim2);
+const floor=new THREE.Mesh(new THREE.CircleGeometry(3,72),new THREE.MeshStandardMaterial({color:'#0e3338',roughness:.5,metalness:.4}));floor.rotation.x=-Math.PI/2;floor.position.y=-3.02;floor.receiveShadow=true;
+const lip=new THREE.Mesh(new THREE.RingGeometry(2.86,2.92,72),new THREE.MeshBasicMaterial({color:'#e9b44c'}));lip.rotation.x=-Math.PI/2;lip.position.y=-3.012;scene.add(floor,lip);
+ctl.enableDamping=true;ctl.enablePan=false;ctl.minDistance=2.6;ctl.maxDistance=22;ctl.maxPolarAngle=1.9;
+const comp=new EffectComposer(ren);comp.addPass(new RenderPass(scene,cam));const bloom=new UnrealBloomPass(new THREE.Vector2(256,256),.30,.45,1.35);comp.addPass(bloom);comp.addPass(new OutputPass());
+
+// ---------- R6 body
+const limbs={},OFF={'Right Arm':[1.5,0,0],'Left Arm':[-1.5,0,0],Torso:[0,0,0],'Right Leg':[.5,-2,0],'Left Leg':[-.5,-2,0],Head:[0,1.5,0]},PIV={'Right Arm':[1,.5,0],'Left Arm':[-1,.5,0],'Right Leg':[.5,-1,0],'Left Leg':[-.5,-1,0],Torso:[0,0,0],Head:[0,1,0]};
+const m=c=>new THREE.MeshStandardMaterial({color:c,roughness:.6}),skin=m('#d9a520'),shirt=m('#1565c0'),pants=m('#5a8f2a'),ink=new THREE.MeshBasicMaterial({color:'#101010'}),faceBits=[];
+for(const k in OFF){const g=new THREE.Group(),p=new THREE.Group();p.position.copy(V(PIV[k]));g.position.copy(V(OFF[k]).sub(V(PIV[k])));p.add(g);scene.add(p);limbs[k]={joint:p,g};
+ let b;if(k==='Head'){b=new THREE.Mesh(new THREE.LatheGeometry([[0,-.6],[.42,-.6],[.52,-.55],[.59,-.45],[.6,-.35],[.6,.35],[.59,.45],[.52,.55],[.42,.6],[0,.6]].map(a=>new THREE.Vector2(...a)),40),skin);
+  for(const s of[-.16,.16]){const e=new THREE.Mesh(new THREE.CircleGeometry(.05,20),ink);e.scale.y=1.8;e.rotation.y=Math.PI;e.position.set(s,.12,-.597);g.add(e);faceBits.push(e)}
+  const s=new THREE.Mesh(new THREE.TorusGeometry(.2,.014,8,24,2.2),ink);s.rotation.z=Math.PI+.47;s.position.set(0,-.05,-.585);g.add(s);faceBits.push(s)}
+ else b=new THREE.Mesh(new THREE.BoxGeometry(k==='Torso'?1.98:.985,1.98,.985),k==='Torso'?shirt:k.includes('Leg')?pants:skin);b.castShadow=b.receiveShadow=true;g.add(b)}
+
+// ---------- plates: same motion formulas as the Roblox script
+const plates=[],half=new THREE.Quaternion(0,1,0,0),qa=new THREE.Quaternion(),va=new THREE.Vector3(),lit=new THREE.Color('#3fc4ff'),off=new THREE.Color('#10202a');let LEN=1,ARM=1,armOnly=false;
+function place(p,T){
+ const k=clamp((T-p.t)/p.d);let a=clamp(k/.62);a=a*a*(3-2*a);const b=1-(1-clamp((k-.3)/.45))**3,f=Math.sin(Math.PI*clamp((k-.22)/.66))+.05*Math.sin(Math.PI*clamp((k-.88)/.12)),e=1-(1-clamp(k/.5))**3;
+ qa.setFromAxisAngle(p.axis,(p.fl*f+p.tn*(1-a))*Math.PI/180);va.copy(p.arm).applyQuaternion(qa).add(p.pivot).addScaledVector(p.slide,1-a).addScaledVector(p.sink,1-b);
+ p.o.position.copy(va);p.o.quaternion.copy(qa).multiply(half);p.o.scale.setScalar(p.s+(1-p.s)*e);p.o.visible=(k>0||!!p.al)&&(!armOnly||p.l==='Right Arm');
+ if(p.mat){let on=clamp((T-(p.t+p.d-.12))/.3);if(p.n==='H_face_G'&&on>0&&on<1)on*=Math.floor(T*28)%2?.2:1;p.mat.color.lerpColors(off,lit,on).multiplyScalar(1+on*1.5)}}
+async function bytes(u,cb){const r=await fetch(u);if(!r.ok)throw Error(u+' '+r.status);const rd=r.body.getReader(),out=[];let n=0;for(;;){const{done,value}=await rd.read();if(done)break;out.push(value);n+=value.length;cb(n)}return new Blob(out).arrayBuffer()}
+let T=0,dir=0,cur=null;const snd={};
+function pose(now){const w=(x=>x*x*(3-2*x))(Math.min(clamp(T/.35),clamp((2.7-T)/.7))),d=Math.PI/180,z=clamp((T-LEN+.3)/.3)*(armOnly?0:1),br=calm?0:Math.sin(now/900)*1.2;
+ limbs['Right Arm'].joint.rotation.set((82*w-8*z+br)*d,0,5*z*d);limbs['Left Arm'].joint.rotation.set((-8*w+9*z-br)*d,0,-5*z*d);limbs['Right Leg'].joint.rotation.x=-5*z*d;limbs['Left Leg'].joint.rotation.x=6*z*d;limbs.Head.joint.rotation.set(-9*w*d,-14*w*d,0)}
+const end=()=>armOnly?ARM:LEN;
+function show(){for(const p of plates)place(p,T);for(const b of faceBits)b.visible=armOnly||T<4.4;const f=T/end();$('scrub').value=f;$('scrub').style.setProperty('--p',f*100+'%');$('sec').textContent=T.toFixed(1)+' s';$('go').textContent=dir>0?'Unfolding':dir<0?'Folding back':T>end()-.01?'Fold back':'Suit up'}
+
+// ---------- camera presets, framed for the free part of the screen
+const views=[[[4.6,1.3,-10.4],[0,-.55,0]],[[2.9,2.1,-4.4],[1.45,.35,-.6]],[[-1.9,2.1,-4.3],[0,1.25,0]]];let fly=null,view=0;
+function goto(i,now){view=i;const n=V(views[i][1]),e=V(views[i][0]).sub(n),tall=innerWidth<innerHeight;e.multiplyScalar(i===0?(tall?1.62:.95):i===1?(tall?1.25:.95):(tall?1.35:.95));fly={e:e.add(n),n};if(now){cam.position.copy(fly.e);ctl.target.copy(fly.n);fly=null}[0,1,2].forEach(k=>$('v'+k).setAttribute('aria-pressed',k===i))}
+function size(){const w=innerWidth,h=innerHeight,r=Math.min(devicePixelRatio,2);ren.setPixelRatio(r);ren.setSize(w,h,false);comp.setPixelRatio(r);comp.setSize(w,h);cam.aspect=w/h;const wide=w>=900;cam.setViewOffset(w,h,wide?Math.round(w*.12):0,wide?0:Math.round(h*.09),w,h);cam.updateProjectionMatrix()}
+addEventListener('resize',size);size();goto(0,true);ctl.addEventListener('start',()=>{fly=null;$('hint').hidden=true});
+[0,1,2].forEach(i=>$('v'+i).onclick=()=>goto(i));
+
+const ac=new (window.AudioContext||window.webkitAudioContext)();
+function play(n,at){if(cur){try{cur.stop()}catch{}}cur=null;if(!snd[n])return;ac.resume();cur=ac.createBufferSource();cur.buffer=snd[n];cur.connect(ac.destination);cur.start(0,at)}
+$('go').onclick=()=>{if(dir)return;if(T>end()-.01){dir=-1;play('suit_down',armOnly?(LEN-ARM)/1.6:0)}else{dir=1;play('suit_up',T);if(armOnly)goto(1)}show()};
+$('scrub').oninput=e=>{dir=0;if(cur){try{cur.stop()}catch{}cur=null}T=e.target.value*end();show()};
+$('arm').onclick=()=>{armOnly=!armOnly;$('arm').setAttribute('aria-pressed',armOnly);dir=0;T=Math.min(T,end());show()};
+let last=performance.now();
+function loop(now){const dt=Math.min(.05,(now-last)/1000);last=now;
+ if(dir){T=clamp(T+dt*(dir>0?1:-1.6),0,end());if(T===0||T===end()){dir=0;if(armOnly&&cur){try{cur.stop(ac.currentTime+.5)}catch{}}}show()}
+ if(fly){const k=1-Math.exp(-dt*4);cam.position.lerp(fly.e,k);ctl.target.lerp(fly.n,k);if(cam.position.distanceTo(fly.e)<.01)fly=null}
+ pose(now);ctl.update();comp.render();requestAnimationFrame(loop)}
+try{
+ const data=await(await fetch('suit.json')).json(),size0=data.bytes||6e6;LEN=data.tend;
+ const buf=await bytes('suit.bin',n=>{$('bar').style.width=Math.min(100,n/size0*100)+'%'});
+ const g=await new GLTFLoader().parseAsync(buf,'');
+ for(const p of data.p){const o=g.scene.getObjectByName(p.n);if(!o)continue;Object.assign(p,{o,axis:V(p.ax).normalize(),pivot:V(p.pv),slide:V(p.sl),sink:V(p.sk),arm:V(p.c).sub(V(p.pv))});
+  o.castShadow=o.receiveShadow=!p.gl;if(p.gl){p.mat=new THREE.MeshBasicMaterial();o.material=p.mat}else{o.material.envMapIntensity=1.15}
+  if(p.l==='Right Arm')ARM=Math.max(ARM,p.t+p.d);limbs[p.l].g.add(o);plates.push(p)}
+ show();$('go').disabled=false;$('load').remove();requestAnimationFrame(loop);window.suit={set:t=>{dir=0;T=t;show()},plates};
+ for(const n of['suit_up','suit_down'])fetch(n+'.mp3').then(r=>r.arrayBuffer()).then(b=>ac.decodeAudioData(b)).then(b=>snd[n]=b).catch(()=>{});
+}catch(e){$('msg').textContent='The model did not load. Check your connection and reopen the page.';console.error(e)}
+</script></body></html>
