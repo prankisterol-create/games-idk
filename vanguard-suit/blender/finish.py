@@ -1,7 +1,7 @@
 """finish.py export | film | frames A B : exports the game files, builds the animated .blend, renders the preview"""
 import sys, os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from suit import *; import bpy, mathutils
-H = os.path.dirname(os.path.abspath(__file__)); OUT = H+'/../models/'; SCR = '/tmp/claude-0/s/121374852463/scratchpad/suit/'; B = Vv([[-1, 0, 0], [0, 0, 1], [0, 1, 0.]]); FPS = 24
+H = os.path.dirname(os.path.abspath(__file__)); OUT = H+'/../models/'; SCR = os.environ.get('VG_WORK', H+'/../_work')+'/'; B = Vv([[-1, 0, 0], [0, 0, 1], [0, 1, 0.]]); FPS = 24
 def export():
     bpy.ops.wm.open_mainfile(filepath=SCR+'base.blend'); bpy.ops.object.select_all(action='SELECT')
     bpy.ops.export_scene.gltf(filepath=OUT+'VanguardSuit.glb', export_format='GLB', use_selection=True, export_image_format='JPEG', export_image_quality=92, export_animations=False, export_yup=True)
@@ -27,7 +27,7 @@ def box(n, V, F, m, par=None, smooth=False):
 def bevel(o, w=.045): k = o.modifiers.new('b', 'BEVEL'); k.width = w; k.segments = 3; k = o.modifiers.new('n', 'WEIGHTED_NORMAL'); o.data.polygons.foreach_set('use_smooth', [True]*len(o.data.polygons)); return o
 def cam_at(t):
     """(eye, target, lens) keyframes, eased"""
-    K = [(0.0, (2.9, 1.75, -4.6), (1.45, .72, -1.0), 62), (1.3, (2.55, 1.95, -4.0), (1.45, .72, -1.0), 62), (2.3, (4.3, 2.1, -5.4), (1.25, .55, -.55), 50), (3.7, (4.6, 1.5, -8.8), (.25, .05, 0), 46), (5.4, (-3.4, .4, -10.6), (0, -.45, 0), 46), (6.15, (-1.5, 1.75, -5.4), (0, 1.35, 0), 60), (7.1, (-.9, 1.5, -4.7), (0, 1.38, 0), 62), (8.3, (3.2, -.7, -10.8), (0, -.55, 0), 46), (10.0, (5.6, -.2, -9.8), (0, -.55, 0), 46)]
+    K = [(0.0, (2.75, 3.75, -3.9), (1.46, .98, -.98), 70), (1.6, (2.35, 3.55, -3.35), (1.46, 1.0, -.95), 70), (2.6, (4.3, 2.5, -5.4), (1.25, .6, -.55), 50), (3.7, (4.6, 1.5, -8.8), (.25, .05, 0), 46), (5.4, (-3.4, .4, -10.6), (0, -.45, 0), 46), (6.15, (-1.5, 1.75, -5.4), (0, 1.35, 0), 60), (7.1, (-.9, 1.5, -4.7), (0, 1.38, 0), 62), (8.3, (3.2, -.7, -10.8), (0, -.55, 0), 46), (10.0, (5.6, -.2, -9.8), (0, -.55, 0), 46)]
     for a, b in zip(K[:-1], K[1:]):
         if t <= b[0]: q = min(max((t-a[0])/(b[0]-a[0]), 0), 1); q = q*q*(3-2*q); f = lambda i: Vv(a[i], float)*(1-q)+Vv(b[i], float)*q; return f(1), f(2), a[3]*(1-q)+b[3]*q
     return Vv(K[-1][1], float), Vv(K[-1][2], float), K[-1][3]
@@ -45,10 +45,10 @@ def film():
             vis, R, t, s = pose(p, (f-1)/FPS-START); L_, q, _ = mathutils.Matrix(B4@M4(R, R@p['c']+t)@B4.T).decompose(); o.location, o.rotation_quaternion, o.scale = L_, q, (s,)*3; [o.keyframe_insert(k, frame=f) for k in ('location', 'rotation_quaternion', 'scale')]
             if vis != last: o.hide_render = o.hide_viewport = not vis; o.keyframe_insert('hide_render', frame=f); o.keyframe_insert('hide_viewport', frame=f); last = vis
     # glow powers up
-    base = bpy.data.materials['VG_Glow']
+    base = bpy.data.materials['VG_Glow']; g = base.node_tree.nodes['Principled BSDF']; g.inputs['Base Color'].default_value = (.03, .10, .14, 1); g.inputs['Emission Color'].default_value = (.07, .50, 1, 1)
     for p in PCS:
         if not p['glow']: continue
-        o = bpy.data.objects[p['name']]; m = base.copy(); m.name = 'Glow_'+p['name']; o.data.materials[0] = m; s = m.node_tree.nodes['Principled BSDF'].inputs['Emission Strength']; hot = 14 if 'face' in p['name'] else 9; e = START+p['t0']+p['d']
+        o = bpy.data.objects[p['name']]; m = base.copy(); m.name = 'Glow_'+p['name']; o.data.materials[0] = m; s = m.node_tree.nodes['Principled BSDF'].inputs['Emission Strength']; hot = 9 if 'face' in p['name'] else 6.5; e = START+p['t0']+p['d']
         seq = [(e-.12, .0), (e+.18, hot)] if 'face' not in p['name'] else [(e-.10, 0), (e-.02, hot), (e+.05, .5), (e+.12, hot*.8), (e+.18, 1.), (e+.26, hot*1.5), (e+.7, hot)]
         for t, v in [(0, 0.)]+seq: s.default_value = v; s.keyframe_insert('default_value', frame=max(1, t*FPS+1))
     # R6 dummy

@@ -1,7 +1,7 @@
 """Builds every plate as a Blender object, packs UVs into 4 atlases, bakes PBR textures, exports GLB / FBX / JSON / .blend"""
 import sys, os, re, json, time; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from suit import *; import bpy, mathutils
-OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'models'); os.makedirs(OUT, exist_ok=True); RES = int(os.environ.get('RES', 1024)); SPP = int(os.environ.get('SPP', 24))
+OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'models'); os.makedirs(OUT, exist_ok=True); WORK = os.environ.get('VG_WORK', OUT+'/../_work'); os.makedirs(WORK, exist_ok=True); RES = int(os.environ.get('RES', 1024)); SPP = int(os.environ.get('SPP', 24))
 B = Vv([[-1, 0, 0], [0, 0, 1], [0, 1, 0.]]); FPS = 30
 ATL = lambda p: {'Right Arm': 'Arms', 'Left Arm': 'Arms', 'Torso': 'Torso', 'Head': 'Helmet'}.get(p['limb'], 'Legs')
 twin = lambda n: {'LA': 'RA', 'LL': 'RL'}.get(n[:2], '--')+n[2:]        # mirrored limbs reuse the baked texture of their twin
@@ -115,5 +115,5 @@ def main():
         me = objs[p['name']].data; me.polygons.foreach_set('material_index', [0]*len(me.polygons)); me.materials.clear(); me.materials.append(fm[ATL(p)])
     for m in [m for m in bpy.data.materials if m.name.startswith('src_')]: bpy.data.materials.remove(m)
     json.dump(dict(off=OFF, tend=TEND, p=[dict(n=p['name'], l=p['limb'], c=p['c'].round(5).tolist(), z=p['size'].round(5).tolist(), t=round(p['t0'], 3), d=p['d'], sl=p['slide'].round(4).tolist(), sk=p['sink'].round(4).tolist(), ax=p['ax'].round(5).tolist(), pv=p['pv'].round(5).tolist(), fl=p['flare'], tn=p['turn'], s=p['s0'], al=int(p['always']), gl=int(p['glow'])) for p in PCS]), open(OUT+'/suit.json', 'w'))
-    bpy.ops.wm.save_as_mainfile(filepath='/tmp/claude-0/s/121374852463/scratchpad/suit/base.blend', compress=True); print('done', round(time.time()-T0, 1))
+    bpy.ops.wm.save_as_mainfile(filepath=WORK+'/base.blend', compress=True); print('done', round(time.time()-T0, 1))
 if __name__ == '__main__': main()
